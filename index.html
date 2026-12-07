@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo — Grafo em JavaScript</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; background: #0f172a; color: #f8fafc; }
+    .painel { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+    input, button, select { padding: 8px 12px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; }
+    button { cursor: pointer; background: #2563eb; border-color: #2563eb; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    #btnLimpar { background: #475569; border-color: #475569; }
+    canvas { background: #1e293b; border-radius: 10px; display: block; border: 1px solid #334155; }
+    #saida { margin-top: 14px; padding: 12px; border-radius: 8px; background: #1e293b; border: 1px solid #334155; }
+  </style>
+</head>
+<body>
+  <h2>Demonstração Interativa — Grafo em JavaScript</h2>
+
+  <div class="painel">
+    <input id="origem" type="text" placeholder="Origem (ex: Ana)" />
+    <input id="destino" type="text" placeholder="Destino (ex: Bruno)" />
+    <select id="modo">
+      <option value="nao-direcionado">Não direcionado</option>
+      <option value="direcionado">Direcionado</option>
+    </select>
+    <button id="btnConectar">Conectar</button>
+    <button id="btnBfs">Rodar BFS (Origem)</button>
+    <button id="btnSugerir">Sugerir Conexões (Origem)</button>
+    <button id="btnLimpar">Limpar Grafo</button>
+  </div>
+
+  <canvas id="tela" width="760" height="380"></canvas>
+  <div id="saida">Grafo vazio. Digite Origem e Destino e clique em "Conectar" para começar.</div>
+
+  <script src="grafo.js"></script>
+  <script>
+    const canvas = document.getElementById("tela");
+    const ctx = canvas.getContext("2d");
+    const saida = document.getElementById("saida");
+    const inputOrigem = document.getElementById("origem");
+    const inputDestino = document.getElementById("destino");
+
+    let grafo = new Grafo(false);
+    let posicoes = new Map();
+    let destaque = [];
+
+    function limparGrafo() {
+      const direcionado = document.getElementById("modo").value === "direcionado";
+      grafo = new Grafo(direcionado);
+      posicoes = new Map();
+      destaque = [];
+      desenhar();
+      saida.textContent = "Grafo vazio. Adicione a primeira aresta para começar a demonstração.";
+    }
+
+    function posicionarNos() {
+      posicoes.clear();
+      const nos = [...grafo.adjacencia.keys()];
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const raio = Math.min(cx, cy) - 65;
+
+      nos.forEach((no, i) => {
+        const angulo = (2 * Math.PI * i) / Math.max(nos.length, 1) - Math.PI / 2;
+        posicoes.set(no, {
+          x: nos.length === 1 ? cx : cx + raio * Math.cos(angulo),
+          y: nos.length === 1 ? cy : cy + raio * Math.sin(angulo)
+        });
+      });
+    }
+
+    function desenhar() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      posicionarNos();
+
+      if (grafo.adjacencia.size === 0) {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "16px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Nenhum vértice inserido ainda", canvas.width / 2, canvas.height / 2);
+        return;
+      }
+
+      // Desenha arestas
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 2;
+      for (const [origem, vizinhos] of grafo.adjacencia.entries()) {
+        const p1 = posicoes.get(origem);
+        for (const destino of vizinhos) {
+          const p2 = posicoes.get(destino);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+      }
+
+      // Desenha vértices
+      for (const [no, pos] of posicoes.entries()) {
+        const emDestaque = destaque.includes(no);
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 24, 0, 2 * Math.PI);
+        ctx.fillStyle = emDestaque ? "#22c55e" : "#3b82f6";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#f8fafc";
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(no, pos.x, pos.y);
+      }
+    }
+
+    document.getElementById("btnConectar").addEventListener("click", () => {
+      const a = inputOrigem.value.trim();
+      const b = inputDestino.value.trim();
+      if (!a || !b) return;
+
+      grafo.adicionarAresta(a, b);
+      destaque = [a, b];
+      desenhar();
+
+      inputDestino.value = "";
+      inputDestino.focus();
+      saida.textContent = `Aresta adicionada: "${a}" <-> "${b}" | Total de vértices: ${grafo.adjacencia.size}`;
+    });
+
+    document.getElementById("btnBfs").addEventListener("click", () => {
+      const inicio = inputOrigem.value.trim();
+      const ordem = grafo.bfs(inicio);
+      destaque = ordem;
+      desenhar();
+      saida.textContent = ordem.length
+        ? `BFS a partir de "${inicio}": ${ordem.join(" -> ")}`
+        : `Vértice "${inicio}" não encontrado no grafo.`;
+    });
+
+    document.getElementById("btnSugerir").addEventListener("click", () => {
+      const inicio = inputOrigem.value.trim();
+      const lista = grafo.sugerirConexoes(inicio);
+      destaque = lista;
+      desenhar();
+      saida.textContent = lista.length
+        ? `Sugestões para "${inicio}" (2º grau): ${lista.join(", ")}`
+        : `Nenhuma sugestão nova encontrada para "${inicio}".`;
+    });
+
+    document.getElementById("modo").addEventListener("change", limparGrafo);
+    document.getElementById("btnLimpar").addEventListener("click", limparGrafo);
+
+    limparGrafo();
+  </script>
+</body>
+</html>
